@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { messageOf, request, type UserError } from "../api.ts";
 import { formatDate, formatMoney, newKey, toDecimal } from "../format.ts";
 import { useLoad } from "../useLoad.ts";
@@ -153,19 +153,29 @@ export function DealsPage(): ReactNode {
 type Split = { key: string; repId: string; share: string };
 const newSplit = (share: string): Split => ({ key: newKey(), repId: "", share });
 
+/** The key makes a retry safe: the server books one deal per key. */
+type Draft = { idempotencyKey: string; customer: string; amount: string; closedOn: string; splits: Split[] };
+const newDraft = (): Draft => ({ idempotencyKey: newKey(), customer: "", amount: "", closedOn: "", splits: [newSplit("100")] });
+
 function DealForm({ reps, onCreated }: { reps: Rep[]; onCreated: () => Promise<void> }): ReactNode {
   const announce = useStatus();
-  const [customer, setCustomer] = useState("");
-  const [amount, setAmount] = useState("");
-  const [closedOn, setClosedOn] = useState("");
-  const [splits, setSplits] = useState<Split[]>(() => [newSplit("100")]);
+  const [draft, setDraft] = useState(newDraft);
+  const { customer, amount, closedOn, splits } = draft;
+  const latest = useRef(draft);
   const [error, setError] = useState<{ message: string; field: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const add = useRef<HTMLButtonElement>(null);
 
-  const changeSplit = (key: string, change: Partial<Split>): void =>
-    setSplits((current) => current.map((split) => (split.key === key ? { ...split, ...change } : split)));
+  useEffect(() => {
+    latest.current = draft;
+  });
+
+  /** Any change makes it another deal, so it gets another key. */
+  const change = (update: (current: Draft) => Partial<Draft>): void => setDraft((current) => ({ ...current, ...update(current), idempotencyKey: newKey() }));
+
+  const changeSplit = (key: string, update: Partial<Split>): void =>
+    change((current) => ({ splits: current.splits.map((split) => (split.key === key ? { ...split, ...update } : split)) }));
 
   const invalid = (field: string): { "aria-invalid"?: true; "aria-describedby"?: string } =>
     error?.field?.split(/[.[]/).includes(field) ? { "aria-invalid": true, "aria-describedby": "deal-error" } : {};
@@ -181,16 +191,22 @@ function DealForm({ reps, onCreated }: { reps: Rep[]; onCreated: () => Promise<v
     setError(null);
     try {
       const { createDeal } = await request<{ createDeal: { deal: Deal | null; errors: UserError[] } }>(CREATE, {
-        input: { customer, amount: money, closedOn, splits: shares },
+        input: { customer, amount: money, closedOn, splits: shares, idempotencyKey: draft.idempotencyKey },
       });
       const [first] = createDeal.errors;
       if (first) return setError({ message: createDeal.errors.map((item) => item.message).join(" "), field: first.field });
-      setCustomer("");
-      setAmount("");
-      setClosedOn("");
-      setSplits([newSplit("100")]);
+      // What was typed for the next deal while this one was saving stays, and so does the cursor.
+      const untouched = latest.current.idempotencyKey === draft.idempotencyKey;
+      const empty = newDraft();
+      setDraft((current) => ({
+        idempotencyKey: empty.idempotencyKey,
+        customer: current.customer === customer ? empty.customer : current.customer,
+        amount: current.amount === amount ? empty.amount : current.amount,
+        closedOn: current.closedOn === closedOn ? empty.closedOn : current.closedOn,
+        splits: current.splits === splits ? empty.splits : current.splits,
+      }));
       announce(`Deal with ${customer.trim()} for ${formatMoney(money)} added.`);
-      form.current?.querySelector("input")?.focus();
+      if (untouched) form.current?.querySelector("input")?.focus();
       await onCreated();
     } catch (problem) {
       setError({ message: messageOf(problem), field: null });
@@ -204,13 +220,13 @@ function DealForm({ reps, onCreated }: { reps: Rep[]; onCreated: () => Promise<v
       <h2 id="deal-form-title">Add a deal</h2>
       <div className="row">
         <Field label="Customer" className="grow">
-          <input value={customer} onChange={(event) => setCustomer(event.target.value)} required autoComplete="off" data-testid="deal-customer" {...invalid("customer")} />
+          <input value={customer} onChange={(event) => change(() => ({ customer: event.target.value }))} required autoComplete="off" data-testid="deal-customer" {...invalid("customer")} />
         </Field>
         <Field label="Amount">
-          <input value={amount} onChange={(event) => setAmount(event.target.value)} required inputMode="decimal" autoComplete="off" data-testid="deal-amount" {...invalid("amount")} />
+          <input value={amount} onChange={(event) => change(() => ({ amount: event.target.value }))} required inputMode="decimal" autoComplete="off" data-testid="deal-amount" {...invalid("amount")} />
         </Field>
         <Field label="Closed on">
-          <input type="date" value={closedOn} onChange={(event) => setClosedOn(event.target.value)} required data-testid="deal-closed-on" {...invalid("closedOn")} />
+          <input type="date" value={closedOn} onChange={(event) => change(() => ({ closedOn: event.target.value }))} required data-testid="deal-closed-on" {...invalid("closedOn")} />
         </Field>
       </div>
       <fieldset>
@@ -235,7 +251,7 @@ function DealForm({ reps, onCreated }: { reps: Rep[]; onCreated: () => Promise<v
                 type="button"
                 aria-label={`Remove rep ${index + 1}`}
                 onClick={() => {
-                  setSplits((current) => current.filter((item) => item.key !== split.key));
+                  change((current) => ({ splits: current.splits.filter((item) => item.key !== split.key) }));
                   add.current?.focus();
                 }}
               >
@@ -244,7 +260,7 @@ function DealForm({ reps, onCreated }: { reps: Rep[]; onCreated: () => Promise<v
             )}
           </div>
         ))}
-        <button type="button" ref={add} data-testid="deal-split-add" onClick={() => setSplits((current) => [...current, newSplit("")])}>
+        <button type="button" ref={add} data-testid="deal-split-add" onClick={() => change((current) => ({ splits: [...current.splits, newSplit("")] }))}>
           Add another rep
         </button>
       </fieldset>

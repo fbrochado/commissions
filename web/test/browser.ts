@@ -78,3 +78,20 @@ export async function choose(label: string, value: string): Promise<void> {
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
 }
+
+/** Types over what a field holds. */
+export async function type(id: string, text: string): Promise<void> {
+  const [input] = all(testId(id));
+  // React ignores a value set the plain way, because it tracks the element's own setter.
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set;
+  await act(async () => {
+    setter?.call(input, text);
+    input?.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+/** Sends the form a button belongs to. */
+export const submit = (id: string): Promise<void> =>
+  act(async () => {
+    all(testId(id))[0]?.closest("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
