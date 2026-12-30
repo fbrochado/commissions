@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.bson.Document;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -131,10 +132,14 @@ class WorkerTest extends LiveApp {
     ReportJob second = request("free");
     transaction.executeWithoutResult(status -> {
       jdbc.sql("SELECT id FROM report_job WHERE id = :id FOR UPDATE").param("id", first.id()).query(String.class).single();
-      try (var other = Executors.newSingleThreadExecutor()) {
-        assertThat(other.submit(() -> worker.claim()).get().orElseThrow().id()).isEqualTo(second.id());
+      // Not closed with try: that would wait for a blocked claim, which waits for this transaction.
+      var other = Executors.newSingleThreadExecutor();
+      try {
+        assertThat(other.submit(() -> worker.claim()).get(10, TimeUnit.SECONDS).orElseThrow().id()).isEqualTo(second.id());
       } catch (Exception e) {
         throw new AssertionError(e);
+      } finally {
+        other.shutdown();
       }
     });
   }
