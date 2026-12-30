@@ -18,7 +18,7 @@ import org.springframework.stereotype.Controller;
 class Mutations {
   record SplitInput(String repId, Long share) {}
 
-  record CreateDealInput(String customer, Long amount, LocalDate closedOn, List<SplitInput> splits) {}
+  record CreateDealInput(String customer, Long amount, LocalDate closedOn, List<SplitInput> splits, String idempotencyKey) {}
 
   record DealPayload(Views.DealView deal, List<Views.ErrorView> errors) {}
 
@@ -45,7 +45,7 @@ class Mutations {
   @MutationMapping
   DealPayload createDeal(@Argument CreateDealInput input) {
     return answer(DealPayload::new, () -> views.deal(deals.create(input.customer(), input.amount(), input.closedOn(),
-        input.splits().stream().map(split -> new DealService.NewSplit(split.repId(), split.share())).toList())));
+        input.splits().stream().map(split -> new DealService.NewSplit(split.repId(), split.share())).toList(), input.idempotencyKey())));
   }
 
   @MutationMapping

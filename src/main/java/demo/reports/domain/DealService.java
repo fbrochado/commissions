@@ -9,9 +9,11 @@ import demo.reports.support.DomainException;
 import demo.reports.support.DomainException.Code;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +23,8 @@ public class DealService {
   public static final long MAX_CENTS = 999_999_999_999L;
 
   public record NewSplit(String repId, long shareBp) {}
+
+  private static final Comparator<NewSplit> BY_REP = Comparator.comparing(NewSplit::repId);
 
   private final Periods periods;
   private final Reps reps;
@@ -44,14 +48,26 @@ public class DealService {
     this.bugs = bugs;
   }
 
+  /** idempotencyKey can be null. The same key and values return the deal booked the first time, whatever became of it. */
   @Transactional
-  public Deal create(String customer, long amountCents, LocalDate closedOn, List<NewSplit> splits) {
-    return create(Ids.next("deal"), customer, amountCents, closedOn, splits);
+  public Deal create(String customer, long amountCents, LocalDate closedOn, List<NewSplit> splits, String idempotencyKey) {
+    if (idempotencyKey != null) {
+      Text.checkKey(idempotencyKey);
+      // Waits for a first call that is still running, so its deal is visible to the lookup.
+      periods.lockAll();
+      Optional<Deal> earlier = deals.findByKey(idempotencyKey);
+      if (earlier.isPresent()) return same(earlier.get(), customer, amountCents, closedOn, splits);
+    }
+    return book(Ids.next("deal"), customer, amountCents, closedOn, splits, idempotencyKey);
   }
 
   /** With a chosen id, for the seeds. */
   @Transactional
   public Deal create(String id, String customer, long amountCents, LocalDate closedOn, List<NewSplit> splits) {
+    return book(id, customer, amountCents, closedOn, splits, null);
+  }
+
+  private Deal book(String id, String customer, long amountCents, LocalDate closedOn, List<NewSplit> splits, String idempotencyKey) {
     String name = Text.clean(customer, "customer", 200);
     if (amountCents < 1 || amountCents > MAX_CENTS) {
       throw DomainException.validation("amount", "Must be between 0.01 and " + Decimals.format(MAX_CENTS));
@@ -70,10 +86,18 @@ public class DealService {
     List<Deal.Split> credits = Splits.credits(amountCents, shares).entrySet().stream()
         .map(credit -> new Deal.Split(credit.getKey(), shares.get(credit.getKey()), credit.getValue())).toList();
     Deal deal = new Deal(id, name, amountCents, closedOn, period.id(), Deal.Status.BOOKED, null, credits);
-    deals.insert(deal);
+    deals.insert(deal, idempotencyKey);
     periods.touch(period.id());
     outbox.add("DEAL_CREATED", id, period.id(), Map.of("amountCents", amountCents));
     return deal;
+  }
+
+  private static Deal same(Deal deal, String customer, long amountCents, LocalDate closedOn, List<NewSplit> splits) {
+    // Sorted, because the order of the reps means nothing.
+    List<NewSplit> booked = deal.splits().stream().map(split -> new NewSplit(split.repId(), split.shareBp())).sorted(BY_REP).toList();
+    if (deal.customer().equals(customer.strip()) && deal.amountCents() == amountCents && deal.closedOn().equals(closedOn)
+        && booked.equals(splits.stream().sorted(BY_REP).toList())) return deal;
+    throw DomainException.validation("idempotencyKey", "Already used for a different deal");
   }
 
   /** An open period only gets the mark; a closed one never changes, so the difference is posted to the oldest open period. */

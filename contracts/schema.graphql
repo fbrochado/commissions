@@ -37,7 +37,11 @@ type EntryPayload { entry: LedgerEntry errors: [UserError!]! }
 type JobPayload { job: ReportJob errors: [UserError!]! }
 
 input SplitInput { repId: ID! share: Percent! }
-input CreateDealInput { customer: String! amount: Money! closedOn: Date! splits: [SplitInput!]! }
+input CreateDealInput {
+  customer: String! amount: Money! closedOn: Date! splits: [SplitInput!]!
+  "Send the same key again when a call got no answer: the same key and values return the deal booked the first time."
+  idempotencyKey: String
+}
 input DealFilter { periodId: ID repId: ID status: DealStatus }
 
 type Query {

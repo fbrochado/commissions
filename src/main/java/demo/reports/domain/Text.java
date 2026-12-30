@@ -13,4 +13,11 @@ final class Text {
     if (text.indexOf('\0') >= 0) throw DomainException.validation(field, "Contains a character that isn't allowed");
     return text;
   }
+
+  /** The format of every idempotency key. Kept as sent, because trimming could make two keys one. */
+  static void checkKey(String key) {
+    if (key == null || key.isBlank() || key.length() > 100 || key.indexOf('\0') >= 0) {
+      throw DomainException.validation("idempotencyKey", "Must be 1 to 100 characters");
+    }
+  }
 }

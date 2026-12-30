@@ -36,6 +36,10 @@ public class Deals {
     return withSplits(jdbc.sql("SELECT d.* FROM deal d WHERE d.id = :id").param("id", id)).stream().findFirst();
   }
 
+  Optional<Deal> findByKey(String idempotencyKey) {
+    return withSplits(jdbc.sql("SELECT d.* FROM deal d WHERE d.idempotency_key = :key").param("key", idempotencyKey)).stream().findFirst();
+  }
+
   /** By closing date, then id: the order commissions run in. */
   public List<Deal> list(Filter filter, Position after, int limit) {
     return withSplits(filtered("SELECT d.* FROM deal d" + WHERE + """
@@ -55,8 +59,12 @@ public class Deals {
         .param("id", periodId));
   }
 
-  void insert(Deal deal) {
-    jdbc.sql("INSERT INTO deal (id, customer, amount_cents, closed_on, period_id) VALUES (:id, :customer, :amount, :closedOn, :period)")
+  /** The key can be null; one that is taken breaks the unique constraint, and with it the whole transaction. */
+  void insert(Deal deal, String idempotencyKey) {
+    jdbc.sql("""
+        INSERT INTO deal (id, customer, amount_cents, closed_on, period_id, idempotency_key)
+        VALUES (:id, :customer, :amount, :closedOn, :period, :key)
+        """).param("key", idempotencyKey, Types.VARCHAR)
         .param("id", deal.id()).param("customer", deal.customer()).param("amount", deal.amountCents())
         .param("closedOn", deal.closedOn()).param("period", deal.periodId()).update();
     for (Deal.Split split : deal.splits()) {

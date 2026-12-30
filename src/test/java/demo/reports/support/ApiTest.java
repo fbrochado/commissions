@@ -82,8 +82,16 @@ public abstract class ApiTest {
 
   /** Splits like "rep-a 60.00, rep-b 40.00". */
   protected JsonNode createDeal(String amount, String closedOn, String splits, String... bugs) {
+    return sendDeal("customer: \"Acme\"", amount, closedOn, splits, bugs);
+  }
+
+  protected JsonNode createDealWithKey(String key, String customer, String amount, String closedOn, String splits) {
+    return sendDeal("idempotencyKey: \"" + key + "\", customer: \"" + customer + "\"", amount, closedOn, splits, new String[0]);
+  }
+
+  private JsonNode sendDeal(String first, String amount, String closedOn, String splits, String[] bugs) {
     String list = splits.replaceAll("([\\w-]+) ([\\d.]+)", "{ repId: \"$1\", share: \"$2\" }");
-    return gql("mutation { createDeal(input: { customer: \"Acme\", amount: \"" + amount + "\", closedOn: \"" + closedOn + "\", splits: [" + list
+    return gql("mutation { createDeal(input: { " + first + ", amount: \"" + amount + "\", closedOn: \"" + closedOn + "\", splits: [" + list
         + "] }) { deal { id status period { id } splits { rep { id } share credit } } errors { code message field } } }", bugs);
   }
 

@@ -1,7 +1,8 @@
 # demo-reports: rules everyone builds against
 
-`contracts/` is the truth for GraphQL and SOAP, `db/V1__schema.sql` for PostgreSQL. This file covers the rest. Change
-any of them only through the main session.
+`contracts/` is the truth for GraphQL and SOAP, `db/` (the migrations, in order) for PostgreSQL. This file covers the
+rest. Change any of them only through the main session. A migration that has shipped is never edited: add the next one,
+and keep the app version before it working on the new schema, because a failed deployment goes back to that version.
 
 ## Stack and layout
 Java 25, Spring Boot 4.2.1 (webservices, graphql, jdbc, flyway, mongodb starters), Maven, built only in Docker. Plain
@@ -40,6 +41,10 @@ repositories), `graphql`, `soap`, `jobs` (worker, snapshots, CSV, outbox), `supp
    one CLAWBACK per rep in the oldest open period, with the cancelled deal's id. No open period: PERIOD_CLOSED. Cancelling
    twice: ALREADY_CANCELLED. The closed period's run, payouts and reports never change.
 10. Reps without credit still get a payout row when they have a quota or carry-over.
+11. `createDeal` takes an optional `idempotencyKey` (1 to 100 characters, not blank; the same format as `requestReport`).
+    The same key with the same values returns the deal booked the first time, even when that call is still running, the
+    deal was cancelled or its period closed. With other values: VALIDATION on `idempotencyKey`. A refused creation doesn't
+    use up the key. Customer spaces at the ends and the order of the reps don't count as other values.
 
 ## Seeds (the clock starts at 2026-04-05T12:00:00Z)
 Periods `2026-Q1`, `2026-Q2`, `2026-Q3`, all OPEN. Quota 250,000.00 per rep and period.
@@ -127,4 +132,6 @@ Pages `/login`, `/deals`, `/periods`, `/reports`. GraphQL only. Same accessibili
 `period-calculate`, `period-close`, `payout-row` (`data-rep-id`), `payout-payable`, `payout-carried-out`,
 `report-type`, `report-period`, `report-rep`, `report-submit`, `report-row` (`data-job-id`, `data-status`),
 `report-download`, `loading`, `empty-state`, `status-message`, `error-message`.
+The "Add a deal" form sends one `idempotencyKey` per filled-in form: kept when the user tries again after a failure, new
+after a success or any change. What is typed while a deal is saving stays in the form.
 Report downloads use `GET /reports/{jobId}/file` (same sign-in).

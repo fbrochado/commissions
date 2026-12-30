@@ -37,9 +37,7 @@ class JdbcReportJobs implements ReportJobs {
   @Override
   @Transactional
   public ReportJob request(ReportType type, String periodId, String repId, String idempotencyKey) {
-    if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 100 || idempotencyKey.indexOf('\0') >= 0) {
-      throw DomainException.validation("idempotencyKey", "Must be 1 to 100 characters");
-    }
+    Text.checkKey(idempotencyKey);
     // Before anything else: a repeated request gets its job even when the data has moved on.
     Optional<ReportJob> earlier = byKey(idempotencyKey);
     if (earlier.isPresent()) return same(earlier.get(), type, periodId, repId);
