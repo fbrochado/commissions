@@ -1,0 +1,3 @@
+package demo.reports.domain;
+
+public enum ReportType { REP_STATEMENT, PAYOUT_SUMMARY, QUOTA_ATTAINMENT, PLAN_COST, CLAWBACKS_ADJUSTMENTS, AUDIT_TRAIL }
