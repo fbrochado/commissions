@@ -1,0 +1,66 @@
+"""Decimal as a string with exactly two places, e.g. "22500.00". Never a float."""
+scalar Money
+"""Percentage as a string with two places, e.g. "120.00"."""
+scalar Percent
+scalar Date
+scalar DateTime
+
+enum PeriodStatus { OPEN CLOSED }
+enum DealStatus { BOOKED CANCELLED }
+enum TierMode { MARGINAL RETROACTIVE }
+enum EntryType { COMMISSION CLAWBACK ADJUSTMENT }
+enum ReportType { REP_STATEMENT PAYOUT_SUMMARY QUOTA_ATTAINMENT PLAN_COST CLAWBACKS_ADJUSTMENTS AUDIT_TRAIL }
+enum JobStatus { QUEUED RUNNING COMPLETED FAILED }
+enum ErrorCode { VALIDATION NOT_FOUND PERIOD_CLOSED PERIOD_ORDER ALREADY_CANCELLED NOT_CALCULATED }
+
+type Rep { id: ID! name: String! email: String! }
+"""upTo is null on the last tier. Upper bounds are inclusive."""
+type Tier { position: Int! upTo: Money rate: Percent! }
+type PlanVersion { id: ID! mode: TierMode! effectiveFrom: Date! effectiveTo: Date tiers: [Tier!]! }
+type Plan { id: ID! name: String! versions: [PlanVersion!]! }
+type Period { id: ID! name: String! startsOn: Date! endsOn: Date! status: PeriodStatus! closedAt: DateTime }
+type DealSplit { rep: Rep! share: Percent! credit: Money! }
+type Deal { id: ID! customer: String! amount: Money! closedOn: Date! period: Period! status: DealStatus! cancelledAt: DateTime splits: [DealSplit!]! }
+type LedgerEntry { id: ID! type: EntryType! rep: Rep! period: Period! deal: Deal amount: Money! reason: String createdAt: DateTime! }
+type Payout { rep: Rep! period: Period! credited: Money! quota: Money! attainment: Percent! commission: Money! clawbacks: Money! adjustments: Money! carriedIn: Money! payable: Money! carriedOut: Money! }
+type CalculationRun { id: ID! period: Period! createdAt: DateTime! payouts: [Payout!]! }
+type ReportJob { id: ID! type: ReportType! period: Period! rep: Rep status: JobStatus! requestedAt: DateTime! completedAt: DateTime error: String fileName: String contentHash: String }
+type PageInfo { hasNextPage: Boolean! endCursor: String }
+type DealEdge { cursor: String! node: Deal! }
+type DealConnection { edges: [DealEdge!]! pageInfo: PageInfo! totalCount: Int! }
+
+type UserError { code: ErrorCode! message: String! field: String }
+type DealPayload { deal: Deal errors: [UserError!]! }
+type RunPayload { run: CalculationRun errors: [UserError!]! }
+type PeriodPayload { period: Period errors: [UserError!]! }
+type EntryPayload { entry: LedgerEntry errors: [UserError!]! }
+type JobPayload { job: ReportJob errors: [UserError!]! }
+
+input SplitInput { repId: ID! share: Percent! }
+input CreateDealInput { customer: String! amount: Money! closedOn: Date! splits: [SplitInput!]! }
+input DealFilter { periodId: ID repId: ID status: DealStatus }
+
+type Query {
+  health: String!
+  reps: [Rep!]!
+  plans: [Plan!]!
+  periods: [Period!]!
+  deal(id: ID!): Deal
+  deals(filter: DealFilter, first: Int = 20, after: String): DealConnection!
+  "Latest run of the period, null before the first calculation."
+  latestRun(periodId: ID!): CalculationRun
+  payouts(periodId: ID!): [Payout!]!
+  ledger(periodId: ID!, repId: ID): [LedgerEntry!]!
+  reportJob(id: ID!): ReportJob
+  reportJobs(periodId: ID, first: Int = 20): [ReportJob!]!
+}
+type Mutation {
+  createDeal(input: CreateDealInput!): DealPayload!
+  "In a closed period, posts the difference to the oldest open period."
+  cancelDeal(id: ID!): DealPayload!
+  calculatePeriod(periodId: ID!): RunPayload!
+  "Needs a calculation newer than the period's last change, and every earlier period closed."
+  closePeriod(periodId: ID!): PeriodPayload!
+  addAdjustment(periodId: ID!, repId: ID!, amount: Money!, reason: String!): EntryPayload!
+  requestReport(type: ReportType!, periodId: ID!, repId: ID, idempotencyKey: String!): JobPayload!
+}

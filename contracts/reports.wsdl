@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions name="Reports" targetNamespace="urn:demo:reports:v1"
+  xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:r="urn:demo:reports:v1">
+  <wsdl:types>
+    <xsd:schema><xsd:import namespace="urn:demo:reports:v1" schemaLocation="reports-types.xsd"/></xsd:schema>
+  </wsdl:types>
+  <wsdl:message name="RequestReport"><wsdl:part name="parameters" element="r:RequestReport"/></wsdl:message>
+  <wsdl:message name="RequestReportResponse"><wsdl:part name="parameters" element="r:RequestReportResponse"/></wsdl:message>
+  <wsdl:message name="GetReportStatus"><wsdl:part name="parameters" element="r:GetReportStatus"/></wsdl:message>
+  <wsdl:message name="GetReportStatusResponse"><wsdl:part name="parameters" element="r:GetReportStatusResponse"/></wsdl:message>
+  <wsdl:message name="DownloadReport"><wsdl:part name="parameters" element="r:DownloadReport"/></wsdl:message>
+  <wsdl:message name="DownloadReportResponse"><wsdl:part name="parameters" element="r:DownloadReportResponse"/></wsdl:message>
+  <wsdl:message name="ListReports"><wsdl:part name="parameters" element="r:ListReports"/></wsdl:message>
+  <wsdl:message name="ListReportsResponse"><wsdl:part name="parameters" element="r:ListReportsResponse"/></wsdl:message>
+  <wsdl:message name="ValidationFault"><wsdl:part name="fault" element="r:ValidationFault"/></wsdl:message>
+  <wsdl:message name="NotFoundFault"><wsdl:part name="fault" element="r:NotFoundFault"/></wsdl:message>
+  <wsdl:message name="ReportNotReadyFault"><wsdl:part name="fault" element="r:ReportNotReadyFault"/></wsdl:message>
+  <wsdl:portType name="ReportsPortType">
+    <wsdl:operation name="RequestReport">
+      <wsdl:input message="r:RequestReport"/>
+      <wsdl:output message="r:RequestReportResponse"/>
+      <wsdl:fault name="ValidationFault" message="r:ValidationFault"/>
+      <wsdl:fault name="NotFoundFault" message="r:NotFoundFault"/>
+    </wsdl:operation>
+    <wsdl:operation name="GetReportStatus">
+      <wsdl:input message="r:GetReportStatus"/>
+      <wsdl:output message="r:GetReportStatusResponse"/>
+      <wsdl:fault name="ValidationFault" message="r:ValidationFault"/>
+      <wsdl:fault name="NotFoundFault" message="r:NotFoundFault"/>
+    </wsdl:operation>
+    <wsdl:operation name="DownloadReport">
+      <wsdl:input message="r:DownloadReport"/>
+      <wsdl:output message="r:DownloadReportResponse"/>
+      <wsdl:fault name="ValidationFault" message="r:ValidationFault"/>
+      <wsdl:fault name="NotFoundFault" message="r:NotFoundFault"/>
+      <wsdl:fault name="ReportNotReadyFault" message="r:ReportNotReadyFault"/>
+    </wsdl:operation>
+    <wsdl:operation name="ListReports">
+      <wsdl:input message="r:ListReports"/>
+      <wsdl:output message="r:ListReportsResponse"/>
+      <wsdl:fault name="ValidationFault" message="r:ValidationFault"/>
+      <wsdl:fault name="NotFoundFault" message="r:NotFoundFault"/>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="ReportsSoap11" type="r:ReportsPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="RequestReport">
+      <soap:operation soapAction="urn:demo:reports:v1/RequestReport"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+      <wsdl:fault name="ValidationFault"><soap:fault name="ValidationFault" use="literal"/></wsdl:fault>
+      <wsdl:fault name="NotFoundFault"><soap:fault name="NotFoundFault" use="literal"/></wsdl:fault>
+    </wsdl:operation>
+    <wsdl:operation name="GetReportStatus">
+      <soap:operation soapAction="urn:demo:reports:v1/GetReportStatus"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+      <wsdl:fault name="ValidationFault"><soap:fault name="ValidationFault" use="literal"/></wsdl:fault>
+      <wsdl:fault name="NotFoundFault"><soap:fault name="NotFoundFault" use="literal"/></wsdl:fault>
+    </wsdl:operation>
+    <wsdl:operation name="DownloadReport">
+      <soap:operation soapAction="urn:demo:reports:v1/DownloadReport"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+      <wsdl:fault name="ValidationFault"><soap:fault name="ValidationFault" use="literal"/></wsdl:fault>
+      <wsdl:fault name="NotFoundFault"><soap:fault name="NotFoundFault" use="literal"/></wsdl:fault>
+      <wsdl:fault name="ReportNotReadyFault"><soap:fault name="ReportNotReadyFault" use="literal"/></wsdl:fault>
+    </wsdl:operation>
+    <wsdl:operation name="ListReports">
+      <soap:operation soapAction="urn:demo:reports:v1/ListReports"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+      <wsdl:fault name="ValidationFault"><soap:fault name="ValidationFault" use="literal"/></wsdl:fault>
+      <wsdl:fault name="NotFoundFault"><soap:fault name="NotFoundFault" use="literal"/></wsdl:fault>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="ReportsService">
+    <wsdl:port name="ReportsPort" binding="r:ReportsSoap11"><soap:address location="http://localhost:4200/ws"/></wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

@@ -1,0 +1,31 @@
+name: demo-reports
+services:
+  postgres:
+    image: postgres:18-alpine
+    ports: ["127.0.0.1:${POSTGRES_PORT:-4232}:5432"]
+    environment: { POSTGRES_DB: demo_reports, POSTGRES_USER: demo, POSTGRES_PASSWORD: "${DATABASE_PASSWORD:?set DATABASE_PASSWORD}" }
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "demo", "-d", "demo_reports"], interval: 5s, timeout: 5s, retries: 20 }
+  mongo:
+    image: mongo:9.0
+    # MongoDB refuses Linux kernels 6.19 to 7.0.13 without this (SERVER-121912); harmless on others.
+    environment: { GLIBC_TUNABLES: glibc.pthread.rseq=1 }
+    ports: ["127.0.0.1:${MONGO_PORT:-4217}:27017"]
+    volumes: ["mongo:/data/db"]
+    healthcheck: { test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"], interval: 5s, timeout: 5s, retries: 20 }
+  app:
+    build: .
+    ports: ["127.0.0.1:${APP_PORT:-4200}:4200"]
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/demo_reports
+      DATABASE_USER: demo
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      MONGO_URL: mongodb://mongo:27017/demo_reports
+      API_USER: ${API_USER:-demo}
+      API_PASSWORD: ${API_PASSWORD:?set API_PASSWORD}
+      TEST_MODE: ${TEST_MODE:-false}
+      APP_ENV: ${APP_ENV:-production}
+    depends_on: { postgres: { condition: service_healthy }, mongo: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://localhost:4200/health/ready"], interval: 5s, timeout: 5s, retries: 30 }
+    restart: unless-stopped
+volumes: { postgres: , mongo: }

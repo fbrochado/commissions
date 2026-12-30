@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:r="urn:demo:reports:v1" targetNamespace="urn:demo:reports:v1" elementFormDefault="qualified">
+  <xsd:simpleType name="Id"><xsd:restriction base="xsd:string"><xsd:pattern value="[A-Za-z0-9\-]{1,64}"/></xsd:restriction></xsd:simpleType>
+  <xsd:simpleType name="IdempotencyKey"><xsd:restriction base="xsd:string"><xsd:minLength value="1"/><xsd:maxLength value="100"/></xsd:restriction></xsd:simpleType>
+  <xsd:simpleType name="ReportType"><xsd:restriction base="xsd:string">
+    <xsd:enumeration value="REP_STATEMENT"/><xsd:enumeration value="PAYOUT_SUMMARY"/><xsd:enumeration value="QUOTA_ATTAINMENT"/>
+    <xsd:enumeration value="PLAN_COST"/><xsd:enumeration value="CLAWBACKS_ADJUSTMENTS"/><xsd:enumeration value="AUDIT_TRAIL"/>
+  </xsd:restriction></xsd:simpleType>
+  <xsd:simpleType name="JobStatus"><xsd:restriction base="xsd:string">
+    <xsd:enumeration value="QUEUED"/><xsd:enumeration value="RUNNING"/><xsd:enumeration value="COMPLETED"/><xsd:enumeration value="FAILED"/>
+  </xsd:restriction></xsd:simpleType>
+  <xsd:simpleType name="Limit"><xsd:restriction base="xsd:int"><xsd:minInclusive value="1"/><xsd:maxInclusive value="100"/></xsd:restriction></xsd:simpleType>
+  <xsd:simpleType name="Sha256"><xsd:restriction base="xsd:string"><xsd:pattern value="[0-9a-f]{64}"/></xsd:restriction></xsd:simpleType>
+  <xsd:simpleType name="Money"><xsd:restriction base="xsd:decimal"><xsd:fractionDigits value="2"/><xsd:totalDigits value="16"/></xsd:restriction></xsd:simpleType>
+
+  <xsd:complexType name="Job"><xsd:sequence>
+    <xsd:element name="jobId" type="r:Id"/>
+    <xsd:element name="reportType" type="r:ReportType"/>
+    <xsd:element name="periodId" type="r:Id"/>
+    <xsd:element name="repId" type="r:Id" minOccurs="0"/>
+    <xsd:element name="status" type="r:JobStatus"/>
+    <xsd:element name="requestedAt" type="xsd:dateTime"/>
+    <xsd:element name="completedAt" type="xsd:dateTime" minOccurs="0"/>
+    <xsd:element name="error" type="xsd:string" minOccurs="0"/>
+  </xsd:sequence></xsd:complexType>
+
+  <xsd:element name="RequestReport"><xsd:complexType><xsd:sequence>
+    <xsd:element name="reportType" type="r:ReportType"/>
+    <xsd:element name="periodId" type="r:Id"/>
+    <xsd:element name="repId" type="r:Id" minOccurs="0"/>
+    <xsd:element name="idempotencyKey" type="r:IdempotencyKey"/>
+  </xsd:sequence></xsd:complexType></xsd:element>
+  <xsd:element name="RequestReportResponse"><xsd:complexType><xsd:sequence><xsd:element name="job" type="r:Job"/></xsd:sequence></xsd:complexType></xsd:element>
+
+  <xsd:element name="GetReportStatus"><xsd:complexType><xsd:sequence><xsd:element name="jobId" type="r:Id"/></xsd:sequence></xsd:complexType></xsd:element>
+  <xsd:element name="GetReportStatusResponse"><xsd:complexType><xsd:sequence><xsd:element name="job" type="r:Job"/></xsd:sequence></xsd:complexType></xsd:element>
+
+  <xsd:element name="DownloadReport"><xsd:complexType><xsd:sequence><xsd:element name="jobId" type="r:Id"/></xsd:sequence></xsd:complexType></xsd:element>
+  <xsd:element name="DownloadReportResponse"><xsd:complexType><xsd:sequence>
+    <xsd:element name="fileName" type="xsd:string"/>
+    <xsd:element name="contentType" type="xsd:string"/>
+    <xsd:element name="sha256" type="r:Sha256"/>
+    <xsd:element name="totalPayable" type="r:Money" minOccurs="0"/>
+    <xsd:element name="content" type="xsd:base64Binary"/>
+  </xsd:sequence></xsd:complexType></xsd:element>
+
+  <xsd:element name="ListReports"><xsd:complexType><xsd:sequence>
+    <xsd:element name="periodId" type="r:Id" minOccurs="0"/>
+    <xsd:element name="limit" type="r:Limit" minOccurs="0"/>
+  </xsd:sequence></xsd:complexType></xsd:element>
+  <xsd:element name="ListReportsResponse"><xsd:complexType><xsd:sequence><xsd:element name="job" type="r:Job" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element>
+
+  <xsd:complexType name="FaultDetail"><xsd:sequence>
+    <xsd:element name="code" type="xsd:string"/>
+    <xsd:element name="message" type="xsd:string"/>
+    <xsd:element name="field" type="xsd:string" minOccurs="0"/>
+  </xsd:sequence></xsd:complexType>
+  <xsd:element name="ValidationFault" type="r:FaultDetail"/>
+  <xsd:element name="NotFoundFault" type="r:FaultDetail"/>
+  <xsd:element name="ReportNotReadyFault" type="r:FaultDetail"/>
+</xsd:schema>
