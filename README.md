@@ -31,7 +31,7 @@ compose file's default.
 ## Try it
 
 ```sh
-curl -X POST localhost:4200/__test__/reset -d '{"seed":"default"}'
+curl -X POST localhost:4200/__test__/reset -H 'Content-Type: application/json' -d '{"seed":"default"}'
 curl -u demo:$API_PASSWORD localhost:4200/graphql -H 'Content-Type: application/json' \
   -d '{"query":"mutation { calculatePeriod(periodId: \"2026-Q1\") { run { payouts { rep { name } payable } } errors { code } } }"}'
 ```
@@ -40,6 +40,12 @@ Alice gets 22500.00, Bruno 2400.00 and Carla 36000.00. Add `-H 'X-Test-Bug: retr
 22500.00, which a good test notices.
 
 In test mode the clock stands still at 2026-04-05T12:00:00Z until `PUT /__test__/clock` moves it.
+
+If the audit feed in MongoDB is lost, rebuild it from PostgreSQL beside the running app:
+
+```sh
+docker compose exec app java -jar app.jar --rebuild-audit --server.port=0
+```
 
 ## Test it
 

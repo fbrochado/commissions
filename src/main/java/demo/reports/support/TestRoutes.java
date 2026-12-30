@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,7 +41,7 @@ class TestRoutes {
     this.json = json;
   }
 
-  @PostMapping("/reset")
+  @PostMapping(path = "/reset", consumes = MediaType.APPLICATION_JSON_VALUE)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   synchronized void reset(@RequestBody(required = false) String body) {
     JsonNode name = read(body).path("seed");
@@ -62,7 +63,7 @@ class TestRoutes {
   }
 
   /** { "now": "..." } freezes the clock; { "now": null } or null returns to real time. */
-  @PutMapping("/clock")
+  @PutMapping(path = "/clock", consumes = MediaType.APPLICATION_JSON_VALUE)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void clock(@RequestBody String body) {
     JsonNode root = read(body);
@@ -80,7 +81,7 @@ class TestRoutes {
     return Map.of("bugs", bugs.active(), "known", Bugs.KNOWN);
   }
 
-  @PutMapping("/bugs")
+  @PutMapping(path = "/bugs", consumes = MediaType.APPLICATION_JSON_VALUE)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void bugs(@RequestBody String body) {
     JsonNode names = read(body).path("bugs");
@@ -92,7 +93,7 @@ class TestRoutes {
     bugs.set(wanted);
   }
 
-  @PostMapping("/worker")
+  @PostMapping(path = "/worker", consumes = MediaType.APPLICATION_JSON_VALUE)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   synchronized void worker(@RequestBody String body) {
     JsonNode paused = read(body).path("paused");

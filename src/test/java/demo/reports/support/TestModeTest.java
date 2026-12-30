@@ -49,6 +49,13 @@ class TestModeTest extends ApiTest {
   }
 
   @Test
+  void onlyTakesJson() {
+    // Form data is curl's default, and Spring would take the body apart.
+    assertThat(send("POST", "/__test__/reset", "{\"seed\":\"default\"}", "Content-Type", "application/x-www-form-urlencoded").statusCode()).isEqualTo(415);
+    assertThat(send("POST", "/__test__/reset", null).statusCode()).isEqualTo(204);
+  }
+
+  @Test
   void clawbackReversesDeal() {
     reset("closed");
     ok(cancel("deal-2", "clawback-reverses-deal"));
