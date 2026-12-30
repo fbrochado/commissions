@@ -28,4 +28,22 @@ services:
     depends_on: { postgres: { condition: service_healthy }, mongo: { condition: service_healthy } }
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://localhost:4200/health/ready"], interval: 5s, timeout: 5s, retries: 30 }
     restart: unless-stopped
-volumes: { postgres: , mongo: }
+  # docker compose run --rm test: its own schema and Mongo database, so the app's data stays.
+  test:
+    profiles: [test]
+    image: maven:3.9-eclipse-temurin-25-alpine
+    working_dir: /src
+    command: mvn -B test
+    volumes: ["./pom.xml:/src/pom.xml:ro", "./src:/src/src:ro", "./db:/src/db:ro", "./contracts:/src/contracts:ro", "m2:/root/.m2"]
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/demo_reports?currentSchema=test
+      DATABASE_USER: demo
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      SPRING_FLYWAY_DEFAULTSCHEMA: test
+      MONGO_URL: mongodb://mongo:27017/demo_reports_test
+    depends_on: { postgres: { condition: service_healthy }, mongo: { condition: service_healthy } }
+volumes:
+  postgres:
+  mongo:
+  # Maven's downloads; external, so "down -v" keeps them. Create it once: docker volume create demo-m2
+  m2: { name: demo-m2, external: true }

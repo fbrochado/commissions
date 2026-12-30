@@ -27,6 +27,11 @@ public final class Decimals {
     return scale(value, numerator, denominator, false);
   }
 
+  /** part of whole in basis points; 0 when there is no whole. */
+  public static long percentBp(long part, long whole) {
+    return whole == 0 ? 0 : scale(part, 10_000, whole);
+  }
+
   static long scale(long value, long numerator, long denominator, boolean halfEven) {
     BigInteger product = BigInteger.valueOf(value).multiply(BigInteger.valueOf(numerator));
     BigInteger[] parts = product.abs().divideAndRemainder(BigInteger.valueOf(denominator));

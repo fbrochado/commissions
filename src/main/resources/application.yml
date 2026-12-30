@@ -1,12 +1,21 @@
 server.port: ${PORT:4200}
+demo:
+  api-user: ${API_USER:}
+  api-password: ${API_PASSWORD:}
+  test-mode: ${TEST_MODE:false}
+  app-env: ${APP_ENV:development}
 spring:
+  main.banner-mode: "off"
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:4232/demo_reports}
     username: ${DATABASE_USER:demo}
     password: ${DATABASE_PASSWORD:}
+    # Fails a readiness check quickly.
+    hikari.connection-timeout: 5000
   mongodb.uri: ${MONGO_URL:mongodb://localhost:4217/demo_reports}
   graphql.schema.locations: classpath:contracts/
   graphql.schema.file-extensions: .graphql
-  graphql.schema.inspection.enabled: false
   webservices.path: /ws
   webservices.wsdl-locations: classpath:contracts/
+  # The WSDL names the address the client used.
+  webservices.servlet.init.transformWsdlLocations: "true"
