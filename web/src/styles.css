@@ -19,6 +19,8 @@
   color: var(--text);
 }
 
+/* Keeps a focused control clear of the status message at the bottom. */
+html { scroll-padding-bottom: 6rem; }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; }
 h1, h2, p { margin: 0; }
