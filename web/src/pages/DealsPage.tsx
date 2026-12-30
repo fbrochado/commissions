@@ -39,7 +39,6 @@ export function DealsPage(): ReactNode {
   const [status, setStatus] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
   const choices = useLoad("choices", () => request<{ reps: Rep[]; periods: { id: string; name: string }[] }>(CHOICES));
   const filter = { periodId: periodId || null, status: status || null };
   const fetchDeals = async (after: string | null): Promise<DealList> => (await request<{ deals: DealList }>(DEALS, { filter, after })).deals;
@@ -68,17 +67,13 @@ export function DealsPage(): ReactNode {
   };
 
   const loadMore = async (): Promise<void> => {
-    if (loadingMore || !deals.data) return;
-    setLoadingMore(true);
+    const shown = deals.data;
+    if (deals.extending || !shown) return;
     setProblem(null);
-    try {
-      const next = await fetchDeals(deals.data.pageInfo.endCursor);
-      deals.setData((current) => ({ ...next, edges: [...current.edges, ...next.edges] }));
-    } catch (error) {
-      setProblem(messageOf(error));
-    } finally {
-      setLoadingMore(false);
-    }
+    await deals.extend(async () => {
+      const next = await fetchDeals(shown.pageInfo.endCursor);
+      return { ...next, edges: [...shown.edges, ...next.edges] };
+    });
   };
 
   return (
@@ -109,6 +104,7 @@ export function DealsPage(): ReactNode {
           </div>
         </div>
         {problem && <ErrorMessage>{problem}</ErrorMessage>}
+        {deals.extendError && <ErrorMessage>{deals.extendError}</ErrorMessage>}
         {deals.error && <ErrorMessage onRetry={deals.reload}>{deals.error}</ErrorMessage>}
         {deals.loading && <Loading what="deals" />}
         {!deals.loading && deals.data?.edges.length === 0 && (
@@ -143,8 +139,8 @@ export function DealsPage(): ReactNode {
               ))}
             </Table>
             {deals.data.pageInfo.hasNextPage && (
-              <button type="button" className="more" aria-disabled={loadingMore} onClick={() => void loadMore()}>
-                {loadingMore ? "Loading more…" : "Load more deals"}
+              <button type="button" className="more" aria-disabled={deals.extending} onClick={() => void loadMore()}>
+                {deals.extending ? "Loading more…" : "Load more deals"}
               </button>
             )}
           </>

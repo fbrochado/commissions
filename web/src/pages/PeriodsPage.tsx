@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { messageOf, request, type UserError } from "../api.ts";
 import { formatDate, formatDateTime, formatMoney } from "../format.ts";
 import { navigate, useParam } from "../router.tsx";
@@ -39,19 +39,23 @@ export function PeriodsPage(): ReactNode {
   const run = useLoad(selected?.id ?? "", async () =>
     selected ? (await request<{ latestRun: Run | null }>(RUN, { periodId: selected.id })).latestRun : null,
   );
+  const shown = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    shown.current = selected?.id;
+  });
 
   const act = async (period: Period, action: "calculate" | "close"): Promise<void> => {
     if (busy) return;
+    const startedAt = location.href;
     setBusy(`${period.id}:${action}`);
     setProblem(null);
     try {
       const { result } = await request<{ result: { errors: UserError[] } }>(action === "close" ? CLOSE : CALCULATE, { periodId: period.id });
       if (result.errors.length) setProblem(result.errors.map((error) => error.message).join(" "));
       else {
-        // Pinned first: closing a period would otherwise move the default choice to the next one.
-        const alreadyShown = period.id === selected?.id;
-        select(period.id);
-        await Promise.all([periods.reload(), alreadyShown ? run.reload() : undefined]);
+        // Pinned, as closing a period moves the default choice on; but someone who has gone elsewhere stays there.
+        if (location.href === startedAt) select(period.id);
+        await Promise.all([periods.reload(), shown.current === period.id ? run.reload() : undefined]);
         announce(action === "close" ? `${period.name} closed. Its payouts are final.` : `${period.name} calculated.`);
       }
     } catch (error) {
